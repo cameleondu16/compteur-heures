@@ -17,6 +17,12 @@ function saveToken() {
   updateSyncStatus();
   toast("Jeton enregistré sur cet appareil");
 }
+function clearToken() {
+  localStorage.removeItem(LS_TOKEN);
+  document.getElementById("fToken").value = "";
+  updateSyncStatus();
+  toast("Jeton effacé de cet appareil");
+}
 function updateSyncStatus() {
   const el = document.getElementById("syncStatus");
   if (!el) return;

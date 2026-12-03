@@ -131,6 +131,7 @@
       <label>Jeton d’accès GitHub (collé une seule fois par appareil)</label>
       <input type="password" id="fToken" placeholder="github_pat_…" />
       <button class="btn btn-ghost" onclick="saveToken()">Enregistrer le jeton sur cet appareil</button>
+      <button class="btn btn-ghost" onclick="clearToken()" style="color:#c0392b">Effacer le jeton enregistré</button>
       <div class="tools" style="margin-top:8px">
         <button class="btn btn-primary" onclick="pushSync()">Envoyer sur GitHub</button>
         <button class="btn btn-ghost" onclick="pullSync()">Récupérer depuis GitHub</button>
