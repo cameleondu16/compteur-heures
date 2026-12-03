@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#1a1f2e" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>Compteur d'heures</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+<style>
+  :root { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #eef1f6; color: #1a1f2e; min-height: 100vh; padding-bottom: 84px; }
+  header { background: #1a1f2e; color: #fff; padding: 18px 16px 14px; position: sticky; top: 0; z-index: 10; }
+  header h1 { font-size: 20px; font-weight: 700; }
+  header .sub { font-size: 12px; color: #9aa4bf; margin-top: 2px; }
+  .hero { background: #1a1f2e; color: #fff; padding: 0 16px 18px; }
+  .hero .big { font-size: 44px; font-weight: 800; letter-spacing: -1px; }
+  .hero .lbl { font-size: 13px; color: #9aa4bf; text-transform: uppercase; letter-spacing: 1px; }
+  .hero .pos { color: #4cd97b; } .hero .neg { color: #ff7b6b; } .hero .zero { color: #ffd166; }
+  .hero .hint { font-size: 11px; color: #6b7590; margin-top: 6px; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0 16px; margin-top: 4px; }
+  .card { background: rgba(255,255,255,.08); border-radius: 12px; padding: 10px 8px; text-align: center; }
+  .card .v { font-size: 17px; font-weight: 700; }
+  .card .k { font-size: 10px; color: #9aa4bf; margin-top: 2px; }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #dfe4ee; display: flex; z-index: 20; padding-bottom: env(safe-area-inset-bottom); }
+  nav button { flex: 1; background: none; border: none; padding: 10px 0 8px; font-size: 10px; color: #6b7590; cursor: pointer; }
+  nav button .ic { font-size: 20px; display: block; margin-bottom: 2px; }
+  nav button.active { color: #1a1f2e; font-weight: 700; }
+  main { padding: 14px 16px; }
+  section { display: none; }
+  section.on { display: block; }
+  h2 { font-size: 15px; margin: 4px 0 10px; color: #1a1f2e; }
+  .panel { background: #fff; border-radius: 14px; padding: 14px; box-shadow: 0 1px 3px rgba(20,30,60,.08); margin-bottom: 14px; }
+  label { display: block; font-size: 12px; color: #6b7590; margin: 10px 0 4px; font-weight: 600; }
+  input { width: 100%; border: 1px solid #d3d9e6; border-radius: 10px; padding: 11px 12px; font-size: 16px; background: #fbfcff; color: #1a1f2e; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn { display: block; width: 100%; border: none; border-radius: 12px; padding: 13px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 12px; }
+  .btn-primary { background: #1a1f2e; color: #fff; }
+  .btn-ghost { background: #eef1f6; color: #1a1f2e; }
+  .day { background: #fff; border-radius: 14px; box-shadow: 0 1px 3px rgba(20,30,60,.08); margin-bottom: 10px; overflow: hidden; }
+  .day-h { display: flex; justify-content: space-between; align-items: center; padding: 11px 14px; cursor: pointer; }
+  .day-h .d { font-weight: 700; font-size: 14px; }
+  .day-h .t { font-size: 14px; font-weight: 700; color: #1a1f2e; background: #eef1f6; border-radius: 8px; padding: 3px 10px; }
+  .day-b { border-top: 1px solid #eef1f6; display: none; }
+  .day.open .day-b { display: block; }
+  .ent { display: flex; align-items: center; padding: 9px 14px; font-size: 14px; }
+  .ent .tm { font-variant-numeric: tabular-nums; color: #1a1f2e; font-weight: 600; min-width: 92px; }
+  .ent .nt { flex: 1; color: #6b7590; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ent .hh { font-weight: 700; margin-right: 8px; }
+  .ent button { border: none; background: #fdeceb; color: #c0392b; border-radius: 8px; width: 30px; height: 30px; font-size: 15px; cursor: pointer; flex: none; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; color: #6b7590; padding: 8px 6px; border-bottom: 2px solid #e5e9f2; }
+  td { padding: 9px 6px; border-bottom: 1px solid #eef1f6; font-variant-numeric: tabular-nums; }
+  tr.cur td { background: #fff8e6; font-weight: 700; }
+  tr.future td { color: #a5adc0; }
+  .plus { color: #1e9e50; font-weight: 700; } .minus { color: #c0392b; font-weight: 700; }
+  .empty { text-align: center; color: #8b94ab; padding: 26px 10px; font-size: 14px; }
+  .tools { display: flex; gap: 8px; }
+  .tools .btn { margin-top: 0; flex: 1; font-size: 13px; padding: 10px; }
+  .toast { position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%); background: #1a1f2e; color: #fff; border-radius: 20px; padding: 9px 18px; font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 30; }
+  .toast.show { opacity: .95; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Compteur d'heures</h1>
+  <div class="sub">Contrat depuis le 4 nov. 2026 · 35 h / semaine (lun–sam)</div>
+</header>
+
+<div class="hero">
+  <div class="lbl">Écart cumulé à ce jour</div>
+  <div class="big" id="ecartCumul">–</div>
+  <div class="hint" id="ecartHint"></div>
+  <div class="cards">
+    <div class="card"><div class="v" id="cJour">–</div><div class="k">Jour</div></div>
+    <div class="card"><div class="v" id="cSem">–</div><div class="k">Semaine</div></div>
+    <div class="card"><div class="v" id="cMois">–</div><div class="k">Mois</div></div>
+    <div class="card"><div class="v" id="cAnnee">–</div><div class="k">Année</div></div>
+  </div>
+</div>
+
+<main>
+  <section id="sec-saisie" class="on">
+    <h2>Nouveau créneau</h2>
+    <div class="panel">
+      <label>Date</label>
+      <input type="date" id="fDate" />
+      <div class="row2">
+        <div><label>Début</label><input type="time" id="fStart" value="09:00" /></div>
+        <div><label>Fin</label><input type="time" id="fEnd" value="18:00" /></div>
+      </div>
+      <label>Note (optionnel)</label>
+      <input type="text" id="fNote" placeholder="Client, tâche, prénom…" maxlength="40" />
+      <button class="btn btn-primary" onclick="addEntry()">Ajouter le créneau</button>
+      <button class="btn btn-ghost" onclick="addFerie()">Jour férié chômé (compté 7 h)</button>
+    </div>
+    <h2>Historique</h2>
+    <div id="liste"></div>
+  </section>
+
+  <section id="sec-sem">
+    <h2>Cumul par semaine (lundi → samedi)</h2>
+    <div class="panel" style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Sem.</th><th>Du – Au</th><th>Heures</th><th>Objectif</th><th>Écart</th></tr></thead>
+        <tbody id="weeksBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="sec-outils">
+    <h2>Sauvegarde</h2>
+    <div class="panel">
+      <p style="font-size:13px;color:#6b7590;line-height:1.5;margin-bottom:10px">
+        Vos heures sont enregistrées dans ce téléphone. Faites une sauvegarde de temps en temps,
+        puis restaurez-la si besoin (ou sur un autre téléphone).
+      </p>
+      <div class="tools">
+        <button class="btn btn-primary" onclick="exportData()">Exporter la sauvegarde</button>
+        <button class="btn btn-ghost" onclick="document.getElementById('impFile').click()">Restaurer</button>
+        <input type="file" id="impFile" accept="application/json" style="display:none" onchange="importData(this)" />
+      </div>
+    </div>
+    <div class="panel">
+      <h2 style="color:#c0392b">Zone dangereuse</h2>
+      <button class="btn btn-ghost" style="color:#c0392b" onclick="resetAll()">Effacer toutes les heures</button>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button class="active" data-s="saisie" onclick="tab('saisie')"><span class="ic">➕</span>Saisie</button>
+  <button data-s="sem" onclick="tab('sem')"><span class="ic">📅</span>Semaines</button>
+  <button data-s="outils" onclick="tab('outils')"><span class="ic">⚙️</span>Outils</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+const LS_KEY = "compteurHeures.entries.v1";
+const CONTRACT_START = "2026-11-04";
+const HEBDO = 35, JOURS = 6;
+const DAY_H = HEBDO / JOURS;
+const SEED = [{"date":"2026-11-04","start":"13:00","end":"14:00","note":"Samuel"},{"date":"2026-11-04","start":"14:00","end":"16:00","note":"Alexandre"},{"date":"2026-11-04","start":"16:00","end":"18:00","note":"Abdoul"},{"date":"2026-11-04","start":"18:00","end":"19:00","note":"Elise"},{"date":"2026-11-05","start":"09:00","end":"11:00","note":"Lorenzo"},{"date":"2026-11-05","start":"11:00","end":"13:00","note":"Axel"},{"date":"2026-11-06","start":"12:30","end":"13:30","note":"Taxi Permis"},{"date":"2026-11-06","start":"15:00","end":"17:00","note":"Lorenzo"},{"date":"2026-11-06","start":"17:00","end":"18:00","note":"Axel"},{"date":"2026-11-06","start":"18:00","end":"19:00","note":"Celia"},{"date":"2026-11-07","start":"08:00","end":"10:00","note":"Naya"},{"date":"2026-11-07","start":"10:00","end":"12:00","note":"Naomie"},{"date":"2026-11-07","start":"13:00","end":"14:00","note":"Aissatou"},{"date":"2026-11-07","start":"14:00","end":"16:00","note":"Remy"},{"date":"2026-11-07","start":"16:00","end":"17:00","note":"Maelys"},{"date":"2026-11-09","start":"14:00","end":"16:00","note":"Bureau"},{"date":"2026-11-10","start":"10:00","end":"12:00","note":"Bureau"},{"date":"2026-11-10","start":"12:30","end":"13:30","note":"Taxi Permis"},{"date":"2026-11-10","start":"14:00","end":"15:00","note":"Taxi Permis"},{"date":"2026-11-10","start":"15:00","end":"16:00","note":"Aissatou"},{"date":"2026-11-10","start":"16:00","end":"18:00","note":"Tamara"},{"date":"2026-11-11","start":"09:00","end":"16:00","note":"Férié"},{"date":"2026-11-13","start":"09:00","end":"11:00","note":"Jeanne"},{"date":"2026-11-13","start":"11:00","end":"13:00","note":"Nicolas"},{"date":"2026-11-13","start":"14:00","end":"17:00","note":"Lorin"},{"date":"2026-11-13","start":"17:00","end":"19:00","note":"Julien"},{"date":"2026-11-14","start":"08:00","end":"09:00","note":"Emma"},{"date":"2026-11-14","start":"09:00","end":"10:00","note":"Joséphine"},{"date":"2026-11-14","start":"10:00","end":"11:00","note":"Gustave"},{"date":"2026-11-14","start":"11:00","end":"12:00","note":"Bastien"},{"date":"2026-11-14","start":"13:00","end":"15:00","note":"Axel"},{"date":"2026-11-14","start":"15:00","end":"16:00","note":"mArion"},{"date":"2026-11-14","start":"16:00","end":"17:00","note":"Maelys"},{"date":"2026-11-16","start":"12:00","end":"13:00","note":"Mohamed ABS"},{"date":"2026-11-16","start":"14:00","end":"17:00","note":"Bureau"},{"date":"2026-11-16","start":"17:00","end":"18:00","note":"abs"},{"date":"2026-11-16","start":"18:00","end":"19:00","note":"Samuel"},{"date":"2026-11-19","start":"12:00","end":"13:00","note":"réunion"},{"date":"2026-11-19","start":"14:00","end":"16:00","note":"Amissi"},{"date":"2026-11-19","start":"16:00","end":"18:00","note":"Samuel"},{"date":"2026-11-20","start":"08:00","end":"10:00","note":"remorque"},{"date":"2026-11-21","start":"08:00","end":"09:00","note":"Francis"},{"date":"2026-11-21","start":"09:00","end":"11:00","note":"Maelys"},{"date":"2026-11-21","start":"11:00","end":"12:00","note":"Lucas"},{"date":"2026-11-21","start":"13:00","end":"15:00","note":"axel"},{"date":"2026-11-21","start":"15:00","end":"16:00","note":"Marion"},{"date":"2026-11-21","start":"16:00","end":"17:00","note":"Naomie"},{"date":"2026-11-23","start":"08:00","end":"12:00","note":"Remorque"},{"date":"2026-11-23","start":"14:00","end":"17:00","note":"Bureau"},{"date":"2026-11-24","start":"09:15","end":"10:00","note":"taxi permis"},{"date":"2026-11-24","start":"12:00","end":"13:00","note":"taxi permis"},{"date":"2026-11-25","start":"09:00","end":"11:00","note":"Jeanne"},{"date":"2026-11-25","start":"11:00","end":"13:00","note":"Esther"},{"date":"2026-11-25","start":"14:00","end":"17:00","note":"Lucille"},{"date":"2026-11-25","start":"17:00","end":"18:00","note":"Lucie"},{"date":"2026-11-25","start":"18:00","end":"19:00","note":"Mamoud"},{"date":"2026-11-26","start":"11:00","end":"13:00","note":"Naomie"},{"date":"2026-11-26","start":"14:00","end":"16:00","note":"Isaac"},{"date":"2026-11-26","start":"16:00","end":"18:00","note":"Esteban"},{"date":"2026-11-26","start":"18:00","end":"19:00","note":"Julien"},{"date":"2026-11-28","start":"09:00","end":"10:00","note":"Lucas"},{"date":"2026-11-28","start":"10:00","end":"12:00","note":"marion"},{"date":"2026-11-28","start":"13:00","end":"15:00","note":"Naomie"},{"date":"2026-11-28","start":"15:00","end":"16:00","note":"aissatou"},{"date":"2026-11-30","start":"10:00","end":"11:00","note":"Nina"},{"date":"2026-11-30","start":"11:00","end":"13:00","note":"Fabien"},{"date":"2026-11-30","start":"14:00","end":"17:00","note":"Bureau"},{"date":"2026-11-30","start":"17:00","end":"19:00","note":"Anna"},{"date":"2026-12-02","start":"09:00","end":"11:00","note":"nina"},{"date":"2026-12-02","start":"11:00","end":"13:00","note":"Emma"},{"date":"2026-12-02","start":"14:00","end":"16:00","note":"Maelys"},{"date":"2026-12-02","start":"16:00","end":"17:00","note":"Loevane"},{"date":"2026-12-02","start":"17:00","end":"19:00","note":"Nohan"}];
+
+let entries = [];
+try {
+  const raw = localStorage.getItem(LS_KEY);
+  entries = raw ? JSON.parse(raw) : SEED.slice();
+  if (!raw) save();
+} catch (e) { entries = SEED.slice(); }
+
+function save() { localStorage.setItem(LS_KEY, JSON.stringify(entries)); }
+
+/* ---------- utilitaires ---------- */
+function toDate(s) { const [y,m,d] = s.split("-").map(Number); return new Date(Date.UTC(y, m-1, d)); }
+function fmtISO(dt) { return dt.toISOString().slice(0,10); }
+function mondayOf(dt) { const d = new Date(dt); const w = (d.getUTCDay()+6)%7; d.setUTCDate(d.getUTCDate()-w); return d; }
+function isoWeek(dt) { // {year, week}
+  const d = new Date(dt); d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay()||7));
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(),0,1));
+  const week = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+  return { year: d.getUTCFullYear(), week };
+}
+function dur(e) {
+  if (!e.start || !e.end) return 0;
+  const [h1,m1] = e.start.split(":").map(Number), [h2,m2] = e.end.split(":").map(Number);
+  let mins = (h2*60+m2) - (h1*60+m1);
+  if (mins < 0) mins += 24*60;
+  return mins / 60;
+}
+function round2(x) { return Math.round(x*100)/100; }
+function sumWeek(y, w) {
+  return round2(entries.reduce((s,e)=>{
+    const dt = toDate(e.date), k = isoWeek(dt);
+    return (k.year===y && k.week===w) ? s + dur(e) : s;
+  }, 0));
+}
+function objectifWeek(y, w) {
+  // objectif = 35 h ; prorata pour la semaine de début de contrat
+  const cs = toDate(CONTRACT_START), kc = isoWeek(cs);
+  if (y === kc.year && w === kc.week) {
+    const sat = new Date(mondayOf(cs)); sat.setUTCDate(sat.getUTCDate()+5);
+    const days = Math.min(JOURS, Math.round((sat - cs) / 86400000) + 1);
+    return round2(DAY_H * days);
+  }
+  return HEBDO;
+}
+function todayISO() { const n = new Date(); return fmtISO(new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()))); }
+
+/* ---------- calculs principaux ---------- */
+function ecartCumul() {
+  const now = toDate(todayISO()), kn = isoWeek(now), cs = toDate(CONTRACT_START), kc = isoWeek(cs);
+  let tot = 0, first = true;
+  for (let y = kc.year; y <= kn.year; y++) {
+    const w0 = (y === kc.year) ? kc.week : 1;
+    const w1 = (y === kn.year) ? kn.week : 53;
+    for (let w = w0; w <= w1; w++) {
+      tot += sumWeek(y, w) - objectifWeek(y, w);
+    }
+  }
+  return round2(tot);
+}
+
+/* ---------- rendu ---------- */
+function render() {
+  const ec = ecartCumul();
+  const big = document.getElementById("ecartCumul");
+  big.textContent = (ec > 0 ? "+" : "") + ec.toFixed(2) + " h";
+  big.className = "big " + (ec > 0 ? "pos" : ec < 0 ? "neg" : "zero");
+  document.getElementById("ecartHint").textContent =
+    ec < 0 ? "Il vous reste des heures à faire" : ec > 0 ? "Vous avez des heures d'avance" : "Vous êtes pile au compteur";
+
+  const t = todayISO(), kt = isoWeek(toDate(t));
+  const sum = f => round2(entries.reduce((s,e)=> f(e) ? s + dur(e) : s, 0));
+  document.getElementById("cJour").textContent = sum(e=>e.date===t).toFixed(2);
+  document.getElementById("cSem").textContent = sum(e=>{const k=isoWeek(toDate(e.date));return k.year===kt.year&&k.week===kt.week;}).toFixed(2);
+  const m = t.slice(0,7);
+  document.getElementById("cMois").textContent = sum(e=>e.date.slice(0,7)===m).toFixed(2);
+  const y = t.slice(0,4);
+  document.getElementById("cAnnee").textContent = sum(e=>e.date.slice(0,4)===y).toFixed(2);
+
+  renderWeeks();
+  renderListe();
+}
+
+function renderWeeks() {
+  const body = document.getElementById("weeksBody");
+  const now = toDate(todayISO()), kn = isoWeek(now), cs = toDate(CONTRACT_START), kc = isoWeek(cs);
+  let html = "";
+  for (let y = kc.year; y <= kn.year; y++) {
+    const w0 = (y === kc.year) ? kc.week : 1;
+    const w1 = (y === kn.year) ? kn.week : 53;
+    for (let w = w0; w <= w1; w++) {
+      const mon = new Date(Date.UTC(y, 0, 1));
+      while (isoWeek(mon).week !== w || isoWeek(mon).year !== y) { mon.setUTCDate(mon.getUTCDate()+1); if (mon.getUTCFullYear() > y+1) break; }
+      const sat = new Date(mon); sat.setUTCDate(sat.getUTCDate()+5);
+      const h = sumWeek(y, w), obj = objectifWeek(y, w), ec = round2(h - obj);
+      const cls = (y===kn.year && w===kn.week) ? "cur" : "";
+      const ecl = ec > 0 ? "plus" : ec < 0 ? "minus" : "";
+      const dd = mon.getUTCDate() + "/" + String(mon.getUTCMonth()+1).padStart(2,"0");
+      const df = sat.getUTCDate() + "/" + String(sat.getUTCMonth()+1).padStart(2,"0");
+      html += `<tr class="${cls}"><td>${w}</td><td>${dd} – ${df}</td><td>${h.toFixed(2)}</td><td>${obj.toFixed(2)}</td><td class="${ecl}">${(ec>0?"+":"")+ec.toFixed(2)}</td></tr>`;
+    }
+  }
+  body.innerHTML = html;
+}
+
+const JOURS_FR = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
+const MOIS_FR = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+
+function renderListe() {
+  const box = document.getElementById("liste");
+  const byDay = {};
+  entries.forEach((e,i)=>{ (byDay[e.date] = byDay[e.date] || []).push({...e, idx:i}); });
+  const dates = Object.keys(byDay).sort().reverse();
+  if (!dates.length) { box.innerHTML = '<div class="empty">Aucune heure saisie pour l\u2019instant.</div>'; return; }
+  let html = "";
+  for (const d of dates) {
+    const dt = toDate(d);
+    const label = JOURS_FR[dt.getUTCDay()] + " " + dt.getUTCDate() + " " + MOIS_FR[dt.getUTCMonth()];
+    const tot = round2(byDay[d].reduce((s,e)=>s+dur(e),0));
+    const rows = byDay[d].map(e=>
+      `<div class="ent"><span class="tm">${e.start||""} – ${e.end||""}</span><span class="hh">${dur(e).toFixed(2)} h</span><span class="nt">${e.note||""}</span><button onclick="delEntry(${e.idx})" aria-label="Supprimer">✕</button></div>`
+    ).join("");
+    const open = (d === todayISO()) ? " open" : "";
+    html += `<div class="day${open}"><div class="day-h" onclick="this.parentElement.classList.toggle('open')"><span class="d">${label}</span><span class="t">${tot.toFixed(2)} h</span></div><div class="day-b">${rows}</div></div>`;
+  }
+  box.innerHTML = html;
+}
+
+/* ---------- actions ---------- */
+function tab(s) {
+  document.querySelectorAll("section").forEach(x=>x.classList.remove("on"));
+  document.getElementById("sec-"+s).classList.add("on");
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active", b.dataset.s===s));
+  window.scrollTo({top:0});
+}
+function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"), 2200); }
+
+function addEntry() {
+  const d = document.getElementById("fDate").value || todayISO();
+  const s = document.getElementById("fStart").value, e = document.getElementById("fEnd").value;
+  if (!s || !e) { toast("Renseignez l'heure de début et de fin"); return; }
+  entries.push({ date: d, start: s, end: e, note: document.getElementById("fNote").value.trim() });
+  entries.sort((a,b)=> a.date < b.date ? -1 : a.date > b.date ? 1 : (a.start||"") < (b.start||"") ? -1 : 1);
+  save(); render();
+  document.getElementById("fNote").value = "";
+  toast("Créneau ajouté : " + dur({start:s,end:e}).toFixed(2) + " h");
+}
+function addFerie() {
+  const d = document.getElementById("fDate").value || todayISO();
+  entries.push({ date: d, start: "09:00", end: "16:00", note: "Férié chômé" });
+  entries.sort((a,b)=> a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  save(); render();
+  toast("Jour férié ajouté (7 h comptées)");
+}
+function delEntry(i) {
+  if (!confirm("Supprimer ce créneau ?")) return;
+  entries.splice(i,1); save(); render();
+}
+function resetAll() {
+  if (!confirm("Effacer TOUTES les heures enregistrées ? Cette action est irréversible.")) return;
+  entries = []; save(); render(); toast("Tout a été effacé");
+}
+function exportData() {
+  const blob = new Blob([JSON.stringify(entries)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "compteur-heures-" + todayISO() + ".json";
+  a.click(); URL.revokeObjectURL(a.href);
+}
+function importData(input) {
+  const f = input.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const data = JSON.parse(r.result);
+      if (!Array.isArray(data)) throw 0;
+      if (!confirm("Remplacer les heures actuelles par la sauvegarde (" + data.length + " créneaux) ?")) return;
+      entries = data; save(); render(); toast("Sauvegarde restaurée");
+    } catch (e) { toast("Fichier invalide"); }
+  };
+  r.readAsText(f);
+  input.value = "";
+}
+
+document.getElementById("fDate").value = todayISO();
+render();
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(()=>{}); }
+</script>
+</body>
+</html>
