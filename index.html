@@ -73,7 +73,7 @@
 </header>
 
 <div class="hero">
-  <div class="lbl">Écart cumulé à ce jour</div>
+  <div class="lbl">Écart cumulé (semaines complètes)</div>
   <div class="big" id="ecartCumul">–</div>
   <div class="hint" id="ecartHint"></div>
   <div class="cards">
@@ -194,7 +194,10 @@ function todayISO() { const n = new Date(); return fmtISO(new Date(Date.UTC(n.ge
 
 /* ---------- calculs principaux ---------- */
 function ecartCumul() {
-  const now = toDate(todayISO()), kn = isoWeek(now), cs = toDate(CONTRACT_START), kc = isoWeek(cs);
+  // ecart compte les semaines COMPLETES : jusqu'au dernier dimanche ecoule
+  const today = toDate(todayISO());
+  const lastSunday = new Date(today); lastSunday.setUTCDate(lastSunday.getUTCDate() - today.getUTCDay());
+  const kn = isoWeek(lastSunday), cs = toDate(CONTRACT_START), kc = isoWeek(cs);
   let tot = 0, first = true;
   for (let y = kc.year; y <= kn.year; y++) {
     const w0 = (y === kc.year) ? kc.week : 1;
