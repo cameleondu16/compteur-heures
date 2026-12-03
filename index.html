@@ -127,6 +127,17 @@
       </div>
     </div>
     <div class="panel">
+      <h2>Synchronisation multi-appareils</h2>
+      <label>Jeton d’accès GitHub (collé une seule fois par appareil)</label>
+      <input type="password" id="fToken" placeholder="github_pat_…" />
+      <button class="btn btn-ghost" onclick="saveToken()">Enregistrer le jeton sur cet appareil</button>
+      <div class="tools" style="margin-top:8px">
+        <button class="btn btn-primary" onclick="pushSync()">Envoyer sur GitHub</button>
+        <button class="btn btn-ghost" onclick="pullSync()">Récupérer depuis GitHub</button>
+      </div>
+      <p id="syncStatus" style="font-size:12px;color:#6b7590;margin-top:8px"></p>
+    </div>
+    <div class="panel">
       <h2 style="color:#c0392b">Zone dangereuse</h2>
       <button class="btn btn-ghost" style="color:#c0392b" onclick="resetAll()">Effacer toutes les heures</button>
     </div>
@@ -140,6 +151,7 @@
 </nav>
 <div class="toast" id="toast"></div>
 
+<script src="sync.js"></script>
 <script>
 const LS_KEY = "compteurHeures.entries.v1";
 const CONTRACT_START = "2026-11-04";
@@ -154,7 +166,7 @@ try {
   if (!raw) save();
 } catch (e) { entries = SEED.slice(); }
 
-function save() { localStorage.setItem(LS_KEY, JSON.stringify(entries)); }
+function save() { localStorage.setItem(LS_KEY, JSON.stringify(entries)); if (typeof markChange === "function") markChange(); }
 
 /* ---------- utilitaires ---------- */
 function toDate(s) { const [y,m,d] = s.split("-").map(Number); return new Date(Date.UTC(y, m-1, d)); }
@@ -334,6 +346,7 @@ function importData(input) {
 
 document.getElementById("fDate").value = todayISO();
 render();
+if (typeof updateSyncStatus === "function") updateSyncStatus();
 if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 </script>
 </body>
