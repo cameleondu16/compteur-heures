@@ -31,6 +31,10 @@
   nav button { flex: 1; background: none; border: none; padding: 10px 0 8px; font-size: 10px; color: #6b7590; cursor: pointer; }
   nav button .ic { font-size: 20px; display: block; margin-bottom: 2px; }
   nav button.active { color: #1a1f2e; font-weight: 700; }
+  #update-banner { position: fixed; left: 12px; right: 12px; bottom: calc(72px + env(safe-area-inset-bottom)); background: #1a1f2e; color: #fff; border-radius: 12px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; z-index: 30; box-shadow: 0 6px 20px rgba(0,0,0,.3); font-size: 13px; }
+  #update-banner span { flex: 1; }
+  #update-banner button { background: #4cd97b; color: #1a1f2e; border: none; border-radius: 8px; padding: 9px 14px; font-weight: 700; font-size: 12px; cursor: pointer; white-space: nowrap; }
+  #update-banner button.close { background: none; color: #9aa4bf; font-size: 16px; padding: 4px 8px; }
   main { padding: 14px 16px; }
   section { display: none; }
   section.on { display: block; }
@@ -399,7 +403,45 @@ document.getElementById("fDate").value = todayISO();
 render();
 if (typeof updateSyncStatus === "function") updateSyncStatus();
 if (typeof fillMonthSelects === "function") fillMonthSelects();
-if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(()=>{}); }
+let __pendingReload = false;
+function showUpdateBanner(worker) {
+  if (document.getElementById('update-banner')) return;
+  const b = document.createElement('div');
+  b.id = 'update-banner';
+  const t = document.createElement('span');
+  t.textContent = 'Nouvelle version disponible';
+  const ok = document.createElement('button');
+  ok.textContent = 'Actualiser';
+  ok.onclick = () => {
+    __pendingReload = true;
+    try { worker.postMessage({ type: 'SKIP_WAITING' }); } catch (e) { location.reload(); return; }
+    setTimeout(() => { if (__pendingReload) location.reload(); }, 1500);
+  };
+  const no = document.createElement('button');
+  no.className = 'close';
+  no.textContent = '✕';
+  no.onclick = () => b.remove();
+  b.append(t, ok, no);
+  document.body.appendChild(b);
+}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (__pendingReload) { __pendingReload = false; location.reload(); }
+  });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      reg.addEventListener('updatefound', () => {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', () => {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) showUpdateBanner(nw);
+        });
+      });
+      // Vérification automatique toutes les 6 heures
+      setInterval(() => reg.update().catch(() => {}), 6 * 60 * 60 * 1000);
+    }).catch(() => {});
+  });
+}
 </script>
 </body>
 </html>
