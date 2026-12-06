@@ -85,3 +85,23 @@ async function pullSync() {
     toast("Heures récupérées : " + entries.length + " créneaux");
   } catch (e) { toast("Echec de la récupération : " + e.message); }
 }
+
+/* Synchro automatique a l'ouverture : recuperation silencieuse si GitHub est plus recent */
+async function autoSyncStart() {
+  const token = localStorage.getItem(LS_TOKEN);
+  if (!token) return;
+  try {
+    const remote = await ghGet(token);
+    if (!remote || !remote.content) return;
+    const data = JSON.parse(decodeURIComponent(escape(atob(remote.content.replace(/\s/g, "")))));
+    if (!data || !Array.isArray(data.entries)) return;
+    const lc = localStorage.getItem(LS_LASTCHANGE);
+    if (!data.updatedAt || (lc && lc >= data.updatedAt)) return; // appareil a jour : rien a faire
+    entries = data.entries;
+    save();
+    localStorage.setItem(LS_LASTSYNC, new Date().toISOString());
+    updateSyncStatus();
+    render();
+    toast("Synchro auto : heures récupérées (" + entries.length + " créneaux)");
+  } catch (e) { /* silencieux : la synchro manuelle reste disponible */ }
+}

@@ -35,6 +35,14 @@
   #update-banner span { flex: 1; }
   #update-banner button { background: #4cd97b; color: #1a1f2e; border: none; border-radius: 8px; padding: 9px 14px; font-weight: 700; font-size: 12px; cursor: pointer; white-space: nowrap; }
   #update-banner button.close { background: none; color: #9aa4bf; font-size: 16px; padding: 4px 8px; }
+  .prochain-ferie { background: #e7f6ec; border: 1.5px solid #b7e2c3; color: #1e6b3a; border-radius: 12px; padding: 11px 13px; font-size: 12.5px; line-height: 1.45; margin-bottom: 14px; display: flex; gap: 9px; align-items: flex-start; }
+  .prochain-ferie .cal { font-size: 17px; }
+  .prochain-ferie b { font-weight: 700; }
+  .badge-ferie { display: inline-block; background: #fff3d6; color: #8a6d1d; border: 1px solid #ecd9a0; border-radius: 8px; padding: 3px 8px; font-size: 11px; font-weight: 700; }
+  .badge-ferie.travaille { background: #e7f0fb; color: #2b5f9e; border-color: #bcd4ef; }
+  .note-ferie { font-size: 11.5px; color: #6b7590; padding: 9px 14px; background: #fbf7ee; border-top: 1px solid #f1e9d6; }
+  .day.avenir { opacity: .62; }
+  .day.avenir .day-h .d { color: #6b7590; }
   main { padding: 14px 16px; }
   section { display: none; }
   section.on { display: block; }
@@ -131,6 +139,7 @@
       <button class="btn btn-primary" onclick="addEntry()">Ajouter le créneau</button>
       <button class="btn btn-ghost" onclick="addFerie()">Jour férié chômé (compté 7 h)</button>
     </div>
+    <div id="prochainFerie" class="prochain-ferie" style="display:none"></div>
     <h2>Historique</h2>
     <div id="liste"></div>
   </section>
@@ -178,6 +187,7 @@
         <button class="btn btn-ghost" onclick="pullSync()">Récupérer depuis GitHub</button>
       </div>
       <p id="syncStatus" style="font-size:12px;color:#6b7590;margin-top:8px"></p>
+      <p style="font-size:11.5px;color:#8b94ab;margin-top:4px">Synchro automatique à l'ouverture : si GitHub est plus récent, les heures sont récupérées sans action.</p>
     </div>
   </section>
 
@@ -222,7 +232,7 @@
 <script src="sync.js"></script>
 <script src="rapport.js"></script>
 <script>
-const APP_VERSION = "1.0.0";
+const APP_VERSION = "1.1.0";
 const APP_DATE = "07/12/2026";
 const LS_KEY = "compteurHeures.entries.v1";
 const CONTRACT_START = "2026-11-04";
@@ -261,7 +271,7 @@ function sumWeek(y, w) {
   return round2(entries.reduce((s,e)=>{
     const dt = toDate(e.date), k = isoWeek(dt);
     return (k.year===y && k.week===w) ? s + dur(e) : s;
-  }, 0));
+  }, 0) + ferieHoursInWeek(y, w));
 }
 function objectifWeek(y, w) {
   // objectif = 35 h ; prorata pour la semaine de début de contrat
@@ -272,6 +282,59 @@ function objectifWeek(y, w) {
     return round2(DAY_H * days);
   }
   return HEBDO;
+}
+/* ---------- jours fériés automatiques ---------- */
+function paques(a) {
+  const b = Math.floor(a / 100), c = a % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3), h = (19 * (a % 19) + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor(((a % 19) + 11 * h + 22 * l) / 451);
+  const mois = Math.floor((h + l - 7 * m + 114) / 31), jour = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(Date.UTC(a, mois - 1, jour));
+}
+const __feriesCache = {};
+function ferieDates(annee) {
+  if (__feriesCache[annee]) return __feriesCache[annee];
+  const p = paques(annee);
+  const add = (dt, n) => { const d = new Date(dt); d.setUTCDate(d.getUTCDate() + n); return d; };
+  const t = [Date.UTC(annee,0,1), Date.UTC(annee,4,1), Date.UTC(annee,4,8), Date.UTC(annee,6,14), Date.UTC(annee,7,15), Date.UTC(annee,10,1), Date.UTC(annee,10,11), Date.UTC(annee,11,25)];
+  [1, 39, 49, 50].forEach(n => t.push(add(p, n).getTime())); // lundi de Pâques, Ascension, Pentecôte, lundi de Pentecôte
+  return __feriesCache[annee] = t.map(x => fmtISO(new Date(x)));
+}
+function isFerie(ds) { return ferieDates(Number(ds.slice(0,4))).includes(ds); }
+function ferieCount(ds) { // 7 h si férié chômé compté ce jour-là (férié travaillé = heures réelles)
+  if (ds < CONTRACT_START || ds > todayISO() || !isFerie(ds)) return 0;
+  if (toDate(ds).getUTCDay() === 0) return 0; // dimanche : hors contrat lun-sam
+  if (entries.some(e => e.date === ds)) return 0;
+  return 7;
+}
+function ferieHoursInWeek(y, w) {
+  const monday = new Date(Date.UTC(y, 0, 1));
+  while (isoWeek(monday).week !== w || isoWeek(monday).year !== y) { monday.setUTCDate(monday.getUTCDate() + 1); if (monday.getUTCFullYear() > y + 1) break; }
+  let tot = 0;
+  for (let i = 0; i < 6; i++) { const d = new Date(monday); d.setUTCDate(d.getUTCDate() + i); tot += ferieCount(fmtISO(d)); }
+  return tot;
+}
+function ferieHoursIn(pred) {
+  let tot = 0;
+  const y0 = Number(CONTRACT_START.slice(0, 4)), yEnd = Number(todayISO().slice(0, 4));
+  for (let y = y0; y <= yEnd; y++) ferieDates(y).forEach(ds => { if (pred(ds)) tot += ferieCount(ds); });
+  return tot;
+}
+function fillProchainFerie() {
+  const box = document.getElementById("prochainFerie");
+  if (!box) return;
+  const today = todayISO();
+  const cands = [];
+  const yEnd = Number(today.slice(0, 4)) + 1;
+  for (let y = Number(today.slice(0, 4)); y <= yEnd; y++) ferieDates(y).forEach(ds => {
+    if (ds > today && ds >= CONTRACT_START && toDate(ds).getUTCDay() !== 0 && !entries.some(e => e.date === ds)) cands.push(ds);
+  });
+  cands.sort();
+  if (!cands.length) { box.style.display = "none"; return; }
+  const dt = toDate(cands[0]);
+  box.innerHTML = `<span class="cal">📅</span><span>Prochain jour férié : <b>${JOURS_FR[dt.getUTCDay()]} ${dt.getUTCDate()} ${MOIS_FR[dt.getUTCMonth()]}</b><br />Sera compté automatiquement à <b>7 h</b> (férié chômé).</span>`;
+  box.style.display = "flex";
 }
 function todayISO() { const n = new Date(); return fmtISO(new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()))); }
 
@@ -303,15 +366,16 @@ function render() {
 
   const t = todayISO(), kt = isoWeek(toDate(t));
   const sum = f => round2(entries.reduce((s,e)=> f(e) ? s + dur(e) : s, 0));
-  document.getElementById("cJour").textContent = sum(e=>e.date===t).toFixed(2);
-  document.getElementById("cSem").textContent = sum(e=>{const k=isoWeek(toDate(e.date));return k.year===kt.year&&k.week===kt.week;}).toFixed(2);
+  document.getElementById("cJour").textContent = (sum(e=>e.date===t) + ferieCount(t)).toFixed(2);
+  document.getElementById("cSem").textContent = (sum(e=>{const k=isoWeek(toDate(e.date));return k.year===kt.year&&k.week===kt.week;}) + ferieHoursInWeek(kt.year, kt.week)).toFixed(2);
   const m = t.slice(0,7);
-  document.getElementById("cMois").textContent = sum(e=>e.date.slice(0,7)===m).toFixed(2);
+  document.getElementById("cMois").textContent = (sum(e=>e.date.slice(0,7)===m) + ferieHoursIn(ds => ds.slice(0,7)===m)).toFixed(2);
   const y = t.slice(0,4);
-  document.getElementById("cAnnee").textContent = sum(e=>e.date.slice(0,4)===y).toFixed(2);
+  document.getElementById("cAnnee").textContent = (sum(e=>e.date.slice(0,4)===y) + ferieHoursIn(ds => ds.slice(0,4)===y)).toFixed(2);
 
   renderWeeks();
   renderListe();
+  fillProchainFerie();
 }
 
 function renderWeeks() {
@@ -343,18 +407,33 @@ function renderListe() {
   const box = document.getElementById("liste");
   const byDay = {};
   entries.forEach((e,i)=>{ (byDay[e.date] = byDay[e.date] || []).push({...e, idx:i}); });
-  const dates = Object.keys(byDay).sort().reverse();
+  const feries = new Map();
+  const today = todayISO();
+  const yEnd = Number(today.slice(0, 4)) + 1;
+  for (let y = Number(CONTRACT_START.slice(0, 4)); y <= yEnd; y++) ferieDates(y).forEach(ds => {
+    if (ds < CONTRACT_START) return;
+    if (toDate(ds).getUTCDay() === 0) return; // dimanche : hors contrat
+    if (!feries.has(ds)) feries.set(ds, ds > today);
+  });
+  const dates = Array.from(new Set([...Object.keys(byDay), ...feries.keys()])).sort().reverse();
   if (!dates.length) { box.innerHTML = '<div class="empty">Aucune heure saisie pour l\u2019instant.</div>'; return; }
   let html = "";
   for (const d of dates) {
     const dt = toDate(d);
     const label = JOURS_FR[dt.getUTCDay()] + " " + dt.getUTCDate() + " " + MOIS_FR[dt.getUTCMonth()];
+    if (!byDay[d]) {
+      const avenir = feries.get(d);
+      const badge = avenir ? "Férié chômé · 7 h · à venir" : "Férié chômé · 7 h";
+      html += `<div class="day${avenir ? " avenir" : ""}"><div class="day-h"><span class="d">${label}</span><span class="badge-ferie">${badge}</span></div><div class="note-ferie">Jour férié légal · compté automatiquement à 7 h${avenir ? " le jour venu" : ""}</div></div>`;
+      continue;
+    }
     const tot = round2(byDay[d].reduce((s,e)=>s+dur(e),0));
     const rows = byDay[d].map(e=>
       `<div class="ent"><span class="tm">${e.start||""} – ${e.end||""}</span><span class="hh">${dur(e).toFixed(2)} h</span><span class="nt">${e.note||""}</span><button onclick="delEntry(${e.idx})" aria-label="Supprimer">✕</button></div>`
     ).join("");
     const open = (d === todayISO()) ? " open" : "";
-    html += `<div class="day${open}"><div class="day-h" onclick="this.parentElement.classList.toggle('open')"><span class="d">${label}</span><span class="t">${tot.toFixed(2)} h</span></div><div class="day-b">${rows}</div></div>`;
+    const fBadge = feries.has(d) ? `<span class="badge-ferie travaille">Férié travaillé</span>` : "";
+    html += `<div class="day${open}"><div class="day-h" onclick="this.parentElement.classList.toggle('open')"><span class="d">${label}</span><span style="display:flex;gap:8px;align-items:center">${fBadge}<span class="t">${tot.toFixed(2)} h</span></span></div><div class="day-b">${rows}</div></div>`;
   }
   box.innerHTML = html;
 }
@@ -421,6 +500,7 @@ document.getElementById("appVersion").textContent = "v" + APP_VERSION + " (" + A
 document.querySelector("header .sub").textContent = "Contrat depuis le 4 nov. 2026 · 35 h / semaine (lun–sam) · v" + APP_VERSION;
 if (typeof updateSyncStatus === "function") updateSyncStatus();
 if (typeof fillMonthSelects === "function") fillMonthSelects();
+if (typeof autoSyncStart === "function") autoSyncStart();
 let __pendingReload = false;
 function showUpdateBanner(worker) {
   if (document.getElementById('update-banner')) return;
