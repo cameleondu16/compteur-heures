@@ -171,17 +171,30 @@
       </div>
       <button class="btn btn-primary" onclick="showRapport()">Aperçu du rapport</button>
     </div>
+        <div class="panel">
+      <h2>Synchronisation multi-appareils</h2>
+      <div class="tools">
+        <button class="btn btn-primary" onclick="pushSync()">Envoyer sur GitHub</button>
+        <button class="btn btn-ghost" onclick="pullSync()">Récupérer depuis GitHub</button>
+      </div>
+      <p id="syncStatus" style="font-size:12px;color:#6b7590;margin-top:8px"></p>
+    </div>
+  </section>
+
+  <section id="sec-reglages">
+    <div class="panel">
+      <h2>À propos</h2>
+      <p style="font-size:13px;color:#6b7590;line-height:1.6">
+        <b style="color:#1a1f2e">Compteur d'heures</b> · version <b id="appVersion"></b><br />
+        Mises à jour automatiques en ligne · vos données restent sur cet appareil
+      </p>
+    </div>
     <div class="panel">
       <h2>Synchronisation multi-appareils</h2>
       <label>Jeton d’accès GitHub (collé une seule fois par appareil)</label>
       <input type="password" id="fToken" placeholder="github_pat_…" />
       <button class="btn btn-ghost" onclick="saveToken()">Enregistrer le jeton sur cet appareil</button>
       <button class="btn btn-ghost" onclick="clearToken()" style="color:#c0392b">Effacer le jeton enregistré</button>
-      <div class="tools" style="margin-top:8px">
-        <button class="btn btn-primary" onclick="pushSync()">Envoyer sur GitHub</button>
-        <button class="btn btn-ghost" onclick="pullSync()">Récupérer depuis GitHub</button>
-      </div>
-      <p id="syncStatus" style="font-size:12px;color:#6b7590;margin-top:8px"></p>
     </div>
     <div class="panel">
       <h2 style="color:#c0392b">Zone dangereuse</h2>
@@ -201,13 +214,16 @@
 <nav>
   <button class="active" data-s="saisie" onclick="tab('saisie')"><span class="ic">➕</span>Saisie</button>
   <button data-s="sem" onclick="tab('sem')"><span class="ic">📅</span>Semaines</button>
-  <button data-s="outils" onclick="tab('outils')"><span class="ic">⚙️</span>Outils</button>
+  <button data-s="outils" onclick="tab('outils')"><span class="ic">🧰</span>Outils</button>
+  <button data-s="reglages" onclick="tab('reglages')"><span class="ic">⚙️</span>Réglages</button>
 </nav>
 <div class="toast" id="toast"></div>
 
 <script src="sync.js"></script>
 <script src="rapport.js"></script>
 <script>
+const APP_VERSION = "1.0.0";
+const APP_DATE = "07/12/2026";
 const LS_KEY = "compteurHeures.entries.v1";
 const CONTRACT_START = "2026-11-04";
 const HEBDO = 35, JOURS = 6;
@@ -401,6 +417,8 @@ function importData(input) {
 
 document.getElementById("fDate").value = todayISO();
 render();
+document.getElementById("appVersion").textContent = "v" + APP_VERSION + " (" + APP_DATE + ")";
+document.querySelector("header .sub").textContent = "Contrat depuis le 4 nov. 2026 · 35 h / semaine (lun–sam) · v" + APP_VERSION;
 if (typeof updateSyncStatus === "function") updateSyncStatus();
 if (typeof fillMonthSelects === "function") fillMonthSelects();
 let __pendingReload = false;
