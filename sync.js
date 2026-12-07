@@ -79,6 +79,7 @@ async function pullSync() {
     }
     entries = data.entries;
     save();
+    try { localStorage.setItem(LS_LASTCHANGE, data.updatedAt); } catch (e2) {}
     localStorage.setItem(LS_LASTSYNC, new Date().toISOString());
     updateSyncStatus();
     render();
@@ -86,22 +87,40 @@ async function pullSync() {
   } catch (e) { toast("Echec de la récupération : " + e.message); }
 }
 
-/* Synchro automatique a l'ouverture : recuperation silencieuse si GitHub est plus recent */
+/* Synchro automatique a l'ouverture : recuperation silencieuse si GitHub est plus recent,
+   envoi automatique si cet appareil est plus recent */
 async function autoSyncStart() {
   const token = localStorage.getItem(LS_TOKEN);
   if (!token) return;
   try {
     const remote = await ghGet(token);
-    if (!remote || !remote.content) return;
-    const data = JSON.parse(decodeURIComponent(escape(atob(remote.content.replace(/\s/g, "")))));
-    if (!data || !Array.isArray(data.entries)) return;
+    let data = null;
+    if (remote && remote.content) {
+      data = JSON.parse(decodeURIComponent(escape(atob(remote.content.replace(/\s/g, "")))));
+      if (!data || !Array.isArray(data.entries)) return;
+    }
     const lc = localStorage.getItem(LS_LASTCHANGE);
-    if (!data.updatedAt || (lc && lc >= data.updatedAt)) return; // appareil a jour : rien a faire
-    entries = data.entries;
-    save();
-    localStorage.setItem(LS_LASTSYNC, new Date().toISOString());
-    updateSyncStatus();
-    render();
-    toast("Synchro auto : heures récupérées (" + entries.length + " créneaux)");
-  } catch (e) { /* silencieux : la synchro manuelle reste disponible */ }
+    // GitHub plus recent : recuperation silencieuse
+    if (data && data.updatedAt && (!lc || data.updatedAt > lc)) {
+      entries = data.entries;
+      save();
+      try { localStorage.setItem(LS_LASTCHANGE, data.updatedAt); } catch (e2) {}
+      localStorage.setItem(LS_LASTSYNC, new Date().toISOString());
+      updateSyncStatus();
+      render();
+      toast("Synchro auto : heures récupérées (" + entries.length + " créneaux)");
+      return;
+    }
+    // Appareil plus recent (ou pas encore de sauvegarde sur GitHub) : envoi automatique
+    if (lc && (!data || !data.updatedAt || lc > data.updatedAt)) {
+      const payload = { updatedAt: lc, entries: entries };
+      const body = { message: "Synchro auto compteur d'heures", content: btoa(unescape(encodeURIComponent(JSON.stringify(payload)))) };
+      if (remote && remote.sha) body.sha = remote.sha;
+      const r = await fetch(SYNC_API, { method: "PUT", headers: ghHeaders(token), body: JSON.stringify(body) });
+      if (!r.ok) return; // silencieux : l'envoi manuel reste disponible
+      localStorage.setItem(LS_LASTSYNC, new Date().toISOString());
+      updateSyncStatus();
+      toast("Synchro auto : heures envoyées sur GitHub");
+    }
+  } catch (e) { /* silencieux */ }
 }
